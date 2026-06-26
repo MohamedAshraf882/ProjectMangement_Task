@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Local Codex/app metadata
+.agents/
+.codex/
+
+# Logs
+*.log
