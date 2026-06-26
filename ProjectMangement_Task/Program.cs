@@ -90,7 +90,7 @@ if (app.Environment.IsDevelopment())
 }
 
 var configuredUrls = builder.Configuration["urls"] ?? builder.Configuration["ASPNETCORE_URLS"] ?? string.Empty;
-if (configuredUrls.Contains("https://", StringComparison.OrdinalIgnoreCase) || app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() && configuredUrls.Contains("https://", StringComparison.OrdinalIgnoreCase))
 {
     app.UseHttpsRedirection();
 }
