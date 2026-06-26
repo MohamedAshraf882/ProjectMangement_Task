@@ -14,4 +14,6 @@ public class ProjectTask : IUserOwnedEntity
     public Guid UserId { get; set; }
 
     public Project? Project { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public ICollection<TaskAssignee> Assignees { get; set; } = new List<TaskAssignee>();
 }

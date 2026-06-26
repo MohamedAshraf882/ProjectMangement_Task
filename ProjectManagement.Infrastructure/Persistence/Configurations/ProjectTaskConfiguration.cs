@@ -27,5 +27,10 @@ public class ProjectTaskConfiguration : IEntityTypeConfiguration<ProjectTask>
             .HasConversion<int>();
 
         builder.HasIndex(task => new { task.ProjectId, task.UserId });
+
+        builder.HasOne(task => task.CreatedBy)
+            .WithMany()
+            .HasForeignKey(task => task.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

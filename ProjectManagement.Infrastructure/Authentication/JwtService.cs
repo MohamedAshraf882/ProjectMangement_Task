@@ -10,7 +10,7 @@ namespace ProjectManagement.Infrastructure.Authentication;
 
 public class JwtService(IOptions<JwtOptions> options) : IJwtService
 {
-    public (string Token, DateTime ExpiresAt) GenerateToken(AppUser user)
+    public (string Token, DateTime ExpiresAt) GenerateToken(AppUser user, IEnumerable<string> roles)
     {
         var jwtOptions = options.Value;
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
@@ -22,10 +22,11 @@ public class JwtService(IOptions<JwtOptions> options) : IJwtService
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
-            new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role),
+            new(ClaimTypes.Email, user.Email ?? string.Empty),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
         var token = new JwtSecurityToken(
             issuer: jwtOptions.Issuer,

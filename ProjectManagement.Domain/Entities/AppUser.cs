@@ -1,15 +1,14 @@
-using ProjectManagement.Domain.Constants;
+using Microsoft.AspNetCore.Identity;
 
 namespace ProjectManagement.Domain.Entities;
 
-public class AppUser
+public class AppUser : IdentityUser<Guid>
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
     public string FullName { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
-    public string Role { get; set; } = UserRoles.User;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public ICollection<Project> Projects { get; set; } = new List<Project>();
+    public ICollection<Project> OwnedProjects { get; set; } = new List<Project>();
+    public ICollection<ProjectMember> ProjectMemberships { get; set; } = new List<ProjectMember>();
+    public ICollection<TaskAssignee> AssignedTasks { get; set; } = new List<TaskAssignee>();
+    public ICollection<ProjectCategoryUser> CategoryUsers { get; set; } = new List<ProjectCategoryUser>();
 }

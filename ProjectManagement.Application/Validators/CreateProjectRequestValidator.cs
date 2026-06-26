@@ -22,6 +22,26 @@ public class CreateProjectRequestValidator : IRequestValidator<CreateProjectRequ
             errors.Add("Project description must not exceed 1000 characters.");
         }
 
+        if (request.CategoryId is null && string.IsNullOrWhiteSpace(request.NewCategoryName))
+        {
+            errors.Add("Select an existing category or provide a new category name.");
+        }
+
+        if (request.CategoryId is not null && !string.IsNullOrWhiteSpace(request.NewCategoryName))
+        {
+            errors.Add("Use either an existing category or a new category, not both.");
+        }
+
+        if (request.NewCategoryName?.Length > 150)
+        {
+            errors.Add("Category name must not exceed 150 characters.");
+        }
+
+        if (request.NewCategoryDescription?.Length > 1000)
+        {
+            errors.Add("Category description must not exceed 1000 characters.");
+        }
+
         return errors;
     }
 }

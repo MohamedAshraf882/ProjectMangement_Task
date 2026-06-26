@@ -10,6 +10,7 @@ namespace ProjectManagement.Application.Services;
 public class TaskService(
     ITaskRepository taskRepository,
     IProjectRepository projectRepository,
+    IApplicationUserRepository applicationUserRepository,
     IUnitOfWork unitOfWork,
     IRequestValidator<CreateTaskRequest> createValidator,
     IRequestValidator<UpdateTaskStatusRequest> statusValidator) : ITaskService
@@ -23,6 +24,8 @@ public class TaskService(
             throw new NotFoundException("Project was not found.");
         }
 
+        var assigneeUserIds = await GetValidUserIdsOrThrowAsync(request.AssigneeUserIds, cancellationToken);
+
         var task = new ProjectTask
         {
             Title = request.Title.Trim(),
@@ -32,6 +35,15 @@ public class TaskService(
             ProjectId = projectId,
             UserId = userId
         };
+
+        foreach (var assigneeUserId in assigneeUserIds)
+        {
+            task.Assignees.Add(new TaskAssignee
+            {
+                TaskId = task.Id,
+                UserId = assigneeUserId
+            });
+        }
 
         await taskRepository.AddAsync(task, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -76,7 +88,33 @@ public class TaskService(
 
     private static TaskResponse Map(ProjectTask task)
     {
-        return new TaskResponse(task.Id, task.Title, task.Description, task.Status, task.DueDate, task.Priority, task.ProjectId);
+        return new TaskResponse(
+            task.Id,
+            task.Title,
+            task.Description,
+            task.Status,
+            task.DueDate,
+            task.Priority,
+            task.ProjectId,
+            task.UserId,
+            task.Assignees.Select(assignee => assignee.UserId).ToList());
+    }
+
+    private async Task<HashSet<Guid>> GetValidUserIdsOrThrowAsync(IReadOnlyList<Guid>? userIds, CancellationToken cancellationToken)
+    {
+        var distinctUserIds = userIds?.Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+        if (distinctUserIds.Count == 0)
+        {
+            return [];
+        }
+
+        var existingUserIds = await applicationUserRepository.GetExistingUserIdsAsync(distinctUserIds, cancellationToken);
+        if (existingUserIds.Count != distinctUserIds.Count)
+        {
+            throw new ValidationException(["One or more selected assignees do not exist."]);
+        }
+
+        return existingUserIds.ToHashSet();
     }
 
     private static void Validate(IReadOnlyList<string> errors)

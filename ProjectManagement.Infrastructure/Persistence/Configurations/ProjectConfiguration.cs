@@ -21,9 +21,14 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(project => project.CreatedAt)
             .HasDefaultValueSql("GETUTCDATE()");
 
-        builder.HasOne(project => project.User)
-            .WithMany(user => user.Projects)
+        builder.HasOne(project => project.Owner)
+            .WithMany(user => user.OwnedProjects)
             .HasForeignKey(project => project.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(project => project.Category)
+            .WithMany(category => category.Projects)
+            .HasForeignKey(project => project.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(project => project.Tasks)

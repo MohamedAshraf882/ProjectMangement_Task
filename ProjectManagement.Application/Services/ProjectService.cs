@@ -9,6 +9,8 @@ namespace ProjectManagement.Application.Services;
 
 public class ProjectService(
     IProjectRepository projectRepository,
+    ICategoryRepository categoryRepository,
+    IApplicationUserRepository applicationUserRepository,
     IUnitOfWork unitOfWork,
     IRequestValidator<CreateProjectRequest> createValidator,
     IRequestValidator<UpdateProjectRequest> updateValidator) : IProjectService
@@ -17,12 +19,44 @@ public class ProjectService(
     {
         Validate(createValidator.Validate(request));
 
+        var category = await ResolveCategoryAsync(userId, request, cancellationToken);
+        var projectMemberIds = await GetValidUserIdsOrThrowAsync(request.ProjectMemberIds, cancellationToken);
+        var categoryUserIds = await GetValidUserIdsOrThrowAsync(request.CategoryUserIds, cancellationToken);
+
+        categoryUserIds.Add(userId);
+        foreach (var memberId in projectMemberIds)
+        {
+            categoryUserIds.Add(memberId);
+        }
+
+        foreach (var categoryUserId in categoryUserIds)
+        {
+            if (category.Users.All(user => user.UserId != categoryUserId))
+            {
+                category.Users.Add(new ProjectCategoryUser
+                {
+                    CategoryId = category.Id,
+                    UserId = categoryUserId
+                });
+            }
+        }
+
         var project = new Project
         {
             Name = request.Name.Trim(),
             Description = request.Description?.Trim(),
-            UserId = userId
+            UserId = userId,
+            Category = category
         };
+
+        foreach (var memberId in projectMemberIds.Where(id => id != userId))
+        {
+            project.Members.Add(new ProjectMember
+            {
+                ProjectId = project.Id,
+                UserId = memberId
+            });
+        }
 
         await projectRepository.AddAsync(project, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -69,7 +103,57 @@ public class ProjectService(
 
     private static ProjectResponse Map(Project project)
     {
-        return new ProjectResponse(project.Id, project.Name, project.Description, project.CreatedAt);
+        return new ProjectResponse(
+            project.Id,
+            project.Name,
+            project.Description,
+            project.CreatedAt,
+            project.CategoryId,
+            project.Category?.Name ?? string.Empty,
+            project.UserId,
+            project.Members.Select(member => member.UserId).ToList());
+    }
+
+    private async Task<ProjectCategory> ResolveCategoryAsync(Guid userId, CreateProjectRequest request, CancellationToken cancellationToken)
+    {
+        if (request.CategoryId is not null)
+        {
+            return await categoryRepository.GetByIdForUserAsync(request.CategoryId.Value, userId, cancellationToken)
+                ?? throw new NotFoundException("Category was not found or is not assigned to this user.");
+        }
+
+        var category = new ProjectCategory
+        {
+            Name = request.NewCategoryName!.Trim(),
+            Description = request.NewCategoryDescription?.Trim(),
+            UserId = userId
+        };
+
+        category.Users.Add(new ProjectCategoryUser
+        {
+            CategoryId = category.Id,
+            UserId = userId
+        });
+
+        await categoryRepository.AddAsync(category, cancellationToken);
+        return category;
+    }
+
+    private async Task<HashSet<Guid>> GetValidUserIdsOrThrowAsync(IReadOnlyList<Guid>? userIds, CancellationToken cancellationToken)
+    {
+        var distinctUserIds = userIds?.Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+        if (distinctUserIds.Count == 0)
+        {
+            return [];
+        }
+
+        var existingUserIds = await applicationUserRepository.GetExistingUserIdsAsync(distinctUserIds, cancellationToken);
+        if (existingUserIds.Count != distinctUserIds.Count)
+        {
+            throw new ValidationException(["One or more selected users do not exist."]);
+        }
+
+        return existingUserIds.ToHashSet();
     }
 
     private static void Validate(IReadOnlyList<string> errors)

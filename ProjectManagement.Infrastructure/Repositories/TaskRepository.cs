@@ -11,7 +11,8 @@ public class TaskRepository(ApplicationDbContext dbContext) : ITaskRepository
     {
         return await dbContext.Tasks
             .AsNoTracking()
-            .Where(task => task.ProjectId == projectId && task.UserId == userId)
+            .Include(task => task.Assignees)
+            .Where(task => task.ProjectId == projectId)
             .OrderBy(task => task.DueDate)
             .ThenByDescending(task => task.Priority)
             .ToListAsync(cancellationToken);
@@ -19,7 +20,17 @@ public class TaskRepository(ApplicationDbContext dbContext) : ITaskRepository
 
     public Task<ProjectTask?> GetByIdForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
     {
-        return dbContext.Tasks.FirstOrDefaultAsync(task => task.Id == id && task.UserId == userId, cancellationToken);
+        return dbContext.Tasks
+            .Include(task => task.Assignees)
+            .Include(task => task.Project)
+                .ThenInclude(project => project!.Members)
+            .FirstOrDefaultAsync(
+                task => task.Id == id &&
+                    (task.UserId == userId ||
+                     task.Assignees.Any(assignee => assignee.UserId == userId) ||
+                     task.Project!.UserId == userId ||
+                     task.Project.Members.Any(member => member.UserId == userId)),
+                cancellationToken);
     }
 
     public async Task AddAsync(ProjectTask task, CancellationToken cancellationToken = default)

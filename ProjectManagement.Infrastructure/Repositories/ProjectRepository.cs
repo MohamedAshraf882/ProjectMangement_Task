@@ -11,19 +11,30 @@ public class ProjectRepository(ApplicationDbContext dbContext) : IProjectReposit
     {
         return await dbContext.Projects
             .AsNoTracking()
-            .Where(project => project.UserId == userId)
+            .Include(project => project.Category)
+            .Include(project => project.Members)
+            .Where(project => project.UserId == userId || project.Members.Any(member => member.UserId == userId))
             .OrderByDescending(project => project.CreatedAt)
             .ToListAsync(cancellationToken);
     }
 
     public Task<Project?> GetByIdForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
     {
-        return dbContext.Projects.FirstOrDefaultAsync(project => project.Id == id && project.UserId == userId, cancellationToken);
+        return dbContext.Projects
+            .Include(project => project.Category)
+            .Include(project => project.Members)
+            .FirstOrDefaultAsync(
+                project => project.Id == id &&
+                    (project.UserId == userId || project.Members.Any(member => member.UserId == userId)),
+                cancellationToken);
     }
 
     public Task<bool> ExistsForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
     {
-        return dbContext.Projects.AnyAsync(project => project.Id == id && project.UserId == userId, cancellationToken);
+        return dbContext.Projects.AnyAsync(
+            project => project.Id == id &&
+                (project.UserId == userId || project.Members.Any(member => member.UserId == userId)),
+            cancellationToken);
     }
 
     public async Task AddAsync(Project project, CancellationToken cancellationToken = default)

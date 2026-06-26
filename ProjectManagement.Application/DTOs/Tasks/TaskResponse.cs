@@ -9,4 +9,6 @@ public record TaskResponse(
     ProjectTaskStatus Status,
     DateTime? DueDate,
     TaskPriority Priority,
-    Guid ProjectId);
+    Guid ProjectId,
+    Guid CreatedByUserId,
+    IReadOnlyList<Guid> AssigneeUserIds);

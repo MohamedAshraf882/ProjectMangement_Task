@@ -6,4 +6,5 @@ public record CreateTaskRequest(
     string Title,
     string? Description,
     DateTime? DueDate,
-    TaskPriority Priority);
+    TaskPriority Priority,
+    IReadOnlyList<Guid>? AssigneeUserIds);
